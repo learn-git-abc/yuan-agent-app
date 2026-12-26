@@ -1,0 +1,13 @@
+fastapi
+
+uvicorn
+
+langchain
+
+langchain-openai
+
+langchain-tavily
+
+python-dotenv
+
+gradio
