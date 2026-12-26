@@ -1,37 +1,49 @@
 import os
 import gradio as gr
+from dotenv import load_dotenv
 from agent_core import agent
 from RAG import add_document
-from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
+password = os.environ["DEMO_PASSWORD"]
+
+def unlock(pwd):
+    if pwd == password:
+        return True, "已解锁，可以聊天和上传文档。"
+    return False, "密码不对"
 
 
-def chat(message, history, request: gr.Request):
+def chat(message, history, unlocked, request: gr.Request):
+    if not unlocked:
+        return "请先在上方输入访问密码解锁。"
     thread_id = request.session_hash or "yuan-1"
     result = agent.invoke(
-        {"messages" : [{"role": "user", "content": message}]},
+        {"messages": [{"role": "user", "content" : message}]},
         config = {"configurable": {"thread_id": thread_id}},
-
     )
     return result["messages"][-1].content
 
 
-
-def upload(file):
+def upload(file, unlocked):
+    if not unlocked:
+        return "请先解锁再上传。"
     if file is None:
-        return "请先选择文件"
-    n = add_document(file.name)
-    return f"已存入知识库， 共 {n} 块"
+        return "先选择一个 txt 或 pdf 文件。"
+    count = add_document(file.name)
+    return f"已存入知识库，共 {count} 块。"
+
 
 with gr.Blocks(title = "袁总的AI助手") as demo:
-    gr.Markdown("# 袁总的AI助手")
+    unlocked = gr.State(False)
     with gr.Row():
-        file_box = gr.File(label = "上传文档（txt/pdf）", file_types = [".txt", ".pdf"])
-        upload_btn = gr.Button("存入知识库")
+        pwd_box = gr.Textbox(label = "访问密码", type = "password")
+        unlock_btn = gr.Button("解锁")
     status = gr.Textbox(label = "状态", interactive = False)
-    upload_btn.click(fn = upload, inputs = file_box, outputs = status)
-    gr.ChatInterface(fn = chat)
+    unlock_btn.click(fn = unlock, inputs = pwd_box, outputs = [unlocked, status])
+    with gr.Row():
+        file_box = gr.File(label = "上传文档", file_types = [".txt", ".pdf"])
+        upload_btn = gr.Button("存入知识库")
+    upload_btn.click(fn = upload, inputs = [file_box, unlocked], outputs = status)
+    gr.ChatInterface(fn = chat, additional_inputs = [unlocked])
 
-password = os.environ["DEMO_PASSWORD"]
-demo.launch(auth = ("yuan", password))
+demo.launch()
