@@ -11,3 +11,11 @@ langchain-tavily
 python-dotenv
 
 gradio
+
+langchain-chroma
+
+langchain-community
+
+langchain-text-splitters
+
+pypdf

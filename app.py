@@ -6,6 +6,7 @@ from langchain_openai import ChatOpenAI
 from langchain_tavily import TavilySearch
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
+from RAG import kb_tool
 
 load_dotenv(override=True)
 
@@ -17,8 +18,8 @@ llm = ChatOpenAI(
 search = TavilySearch(max_results = 3)
 agent = create_agent(
     model = llm,
-    tools = [search],
-    system_prompt = "你是一个智能助手，需要实时信息时用搜索工具查，不要编造。",
+    tools = [search, kb_tool],
+    system_prompt = "你是一个智能助手。实时信息用搜索工具查，文档相关问题用知识库工具查，不要编造。",
     checkpointer = InMemorySaver(),
 )
 
