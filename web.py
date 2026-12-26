@@ -1,12 +1,27 @@
 import gradio as gr
 from app import agent
+from RAG import add_document
 
 def chat(message, history):
     result = agent.invoke(
-        {"messages":[{"role": "user", "content": message}]},
+        {"messages": [{"role": "user", "content": message}]},
         config = {"configurable": {"thread_id": "yuan-1"}},
 
     )
     return result["messages"][-1].content
 
-gr.ChatInterface(fn = chat, title = "袁总的AI助手").launch()
+def upload(file):
+    if file is None:
+        return "请先选择文件"
+    n = add_document(file.name)
+    return f"已存入知识库， 共 {n} 块"
+
+with gr.Blocks(title = "袁总的AI助手") as demo:
+    gr.Markdown("# 袁总的AI助手")
+    with gr.Row():
+        file_box = gr.File(label = "上传文档（txt/pdf）", file_types = [".txt", ".pdf"])
+        upload_btn = gr.Button("存入知识库")
+    status = gr.Textbox(label = "状态", interactive = False)
+    upload_btn.click(fn = upload, inputs = file_box, outputs = status)
+    gr.ChatInterface(fn = chat)
+demo.launch()
