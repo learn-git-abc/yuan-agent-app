@@ -3,9 +3,12 @@ import gradio as gr
 from dotenv import load_dotenv
 from agent_core import agent
 from RAG import add_document
+from db import init_db, save_message
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 password = os.environ["DEMO_PASSWORD"]
+
+init_db()
 
 def unlock(pwd):
     if pwd == password:
@@ -17,11 +20,16 @@ def chat(message, history, unlocked, request: gr.Request):
     if not unlocked:
         return "请先在上方输入访问密码解锁。"
     thread_id = request.session_hash or "yuan-1"
+
+    save_message(thread_id, "user", message)
+
     result = agent.invoke(
         {"messages": [{"role": "user", "content" : message}]},
         config = {"configurable": {"thread_id": thread_id}},
     )
-    return result["messages"][-1].content
+    answer = result["messages"][-1].content
+    save_message(thread_id, "assistant", answer)
+    return answer
 
 
 def upload(file, unlocked):
