@@ -1,14 +1,18 @@
 import os
+import uuid
 import gradio as gr
 from dotenv import load_dotenv
 from agent_core import agent
 from RAG import add_document
-from db import init_db, save_message
+from db import init_db, save_message, get_history
+
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 password = os.environ["DEMO_PASSWORD"]
 
 init_db()
+loaded_threads = set()
+
 
 def unlock(pwd):
     if pwd == password:
@@ -16,20 +20,28 @@ def unlock(pwd):
     return False, "密码不对"
 
 
-def chat(message, history, unlocked, request: gr.Request):
+def chat(message, history, unlocked, visitor_id, request: gr.Request):
     if not unlocked:
-        return "请先在上方输入访问密码解锁。"
-    thread_id = request.session_hash or "yuan-1"
+        return "请先在上方输入访问密码解锁。", visitor_id
+    thread_id = visitor_id or uuid.uuid4().hex
+    
+
+    history_messages = []
+    if thread_id not in loaded_threads:
+        for role, content in get_history(thread_id):
+            history_messages.append({"role": role, "content": content})
+        loaded_threads.add(thread_id)
+        
 
     save_message(thread_id, "user", message)
 
     result = agent.invoke(
-        {"messages": [{"role": "user", "content" : message}]},
+        {"messages": history_messages + [{"role": "user", "content" : message}]},
         config = {"configurable": {"thread_id": thread_id}},
     )
     answer = result["messages"][-1].content
     save_message(thread_id, "assistant", answer)
-    return answer
+    return answer, thread_id
 
 
 def upload(file, unlocked):
@@ -43,6 +55,7 @@ def upload(file, unlocked):
 
 with gr.Blocks(title = "袁总的AI助手") as demo:
     unlocked = gr.State(False)
+    visitor_id = gr.BrowserState("", storage_key = "yuan-agent-visitor-id", secret = password)
     with gr.Row():
         pwd_box = gr.Textbox(label = "访问密码", type = "password")
         unlock_btn = gr.Button("解锁")
@@ -52,6 +65,6 @@ with gr.Blocks(title = "袁总的AI助手") as demo:
         file_box = gr.File(label = "上传文档", file_types = [".txt", ".pdf"])
         upload_btn = gr.Button("存入知识库")
     upload_btn.click(fn = upload, inputs = [file_box, unlocked], outputs = status)
-    gr.ChatInterface(fn = chat, additional_inputs = [unlocked])
+    gr.ChatInterface(fn = chat, additional_inputs = [unlocked, visitor_id], additional_outputs = [visitor_id])
 
 demo.launch()
