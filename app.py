@@ -4,7 +4,8 @@ import gradio as gr
 from dotenv import load_dotenv
 from agent_core import agent
 from RAG import add_document
-from db import init_db, save_message, get_history
+from db import init_db, save_message, get_history, save_document
+
 
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
@@ -44,12 +45,13 @@ def chat(message, history, unlocked, visitor_id, request: gr.Request):
     return answer, thread_id
 
 
-def upload(file, unlocked):
+def upload(file, unlocked, visitor_id):
     if not unlocked:
         return "请先解锁再上传。"
     if file is None:
         return "先选择一个 txt 或 pdf 文件。"
     count = add_document(file.name)
+    save_document(visitor_id or "unknown", os.path.basename(file.name), count)
     return f"已存入知识库，共 {count} 块。"
 
 
@@ -64,7 +66,7 @@ with gr.Blocks(title = "袁总的AI助手") as demo:
     with gr.Row():
         file_box = gr.File(label = "上传文档", file_types = [".txt", ".pdf"])
         upload_btn = gr.Button("存入知识库")
-    upload_btn.click(fn = upload, inputs = [file_box, unlocked], outputs = status)
+    upload_btn.click(fn = upload, inputs = [file_box, unlocked, visitor_id], outputs = status)
     gr.ChatInterface(fn = chat, additional_inputs = [unlocked, visitor_id], additional_outputs = [visitor_id])
 
 demo.launch()

@@ -14,6 +14,15 @@ def init_db():
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS document_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT,
+            file_name TEXT,
+            chunk_count INTEGER,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     conn.commit()
     conn.close()
 
@@ -34,3 +43,23 @@ def get_history(session_id, limit = 20):
     ).fetchall()
     conn.close()
     return list(reversed(rows))
+
+
+
+def save_document(session_id, file_name, chunk_count):
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute(
+        "INSERT INTO document_log(session_id, file_name, chunk_count) VALUES (?, ?, ?)",
+        (session_id, file_name, chunk_count),
+    )
+    conn.commit()
+    conn.close()
+
+def get_documents(session_id):
+    conn = sqlite3.connect(DB_PATH)
+    rows = conn.execute(
+        "SELECT file_name, chunk_count, created_at FROM document_log WHERE session_id = ? ORDER BY id DESC",
+        (session_id,),
+    ).fetchall()
+    conn.close()
+    return rows
