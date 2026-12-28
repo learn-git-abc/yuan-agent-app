@@ -45,11 +45,21 @@ def chat(message, history, unlocked, visitor_id, request: gr.Request):
     return answer, thread_id
 
 
+
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+MAX_DOCUMENTS = 20
 def upload(file, unlocked, visitor_id):
     if not unlocked:
         return "请先解锁再上传。"
     if file is None:
         return "先选择一个 txt 或 pdf 文件。"
+    
+    size = os.path.getsize(file.name)
+    if size > MAX_FILE_SIZE:
+        return f"文件太大了 ({size / 1024 / 1024:.2f}MB), 上限 5MB 请换小一点的文件。"
+    if len(get_documents(visitor_id or "unknown")) >= MAX_DOCUMENTS:
+        return "您已上传 20 份文档， 达到上限，请联系管理员。"
+
     count = add_document(file.name)
     save_document(visitor_id or "unknown", os.path.basename(file.name), count)
     return f"已存入知识库，共 {count} 块。"
