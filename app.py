@@ -4,8 +4,8 @@ import gradio as gr
 from dotenv import load_dotenv
 from agent_core import agent
 from RAG import add_document
-from db import init_db, save_message, get_history, save_document
-
+from datetime import datetime, timedelta
+from db import init_db, save_message, get_history, save_document, get_documents
 
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
@@ -55,6 +55,23 @@ def upload(file, unlocked, visitor_id):
     return f"已存入知识库，共 {count} 块。"
 
 
+def list_documents(unlocked, visitor_id):
+    if not unlocked:
+        return "请先解锁再查看。"
+    if not visitor_id:
+        return "您还没有记录，先上传一份文档。"
+    rows = get_documents(visitor_id)
+    if not rows:
+        return "你还没有上传过文档。"
+    lines = []
+    for file_name, chunk_count,created_at in rows:
+        moment = datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S") + timedelta(hours=8)
+        lines.append(f"{file_name} | {chunk_count}块 | {moment:%Y-%m-%d %H:%M}")
+    return "\n".join(lines)
+
+
+
+
 with gr.Blocks(title = "袁总的AI助手") as demo:
     unlocked = gr.State(False)
     visitor_id = gr.BrowserState("", storage_key = "yuan-agent-visitor-id", secret = password)
@@ -67,6 +84,10 @@ with gr.Blocks(title = "袁总的AI助手") as demo:
         file_box = gr.File(label = "上传文档", file_types = [".txt", ".pdf"])
         upload_btn = gr.Button("存入知识库")
     upload_btn.click(fn = upload, inputs = [file_box, unlocked, visitor_id], outputs = status)
+    with gr.Row():
+        list_btn = gr.Button("查看我传过的文档")
+    doc_list = gr.Textbox(label = "我传过的文档", lines = 5, interactive = False)
+    list_btn.click(fn = list_documents, inputs = [unlocked, visitor_id], outputs = doc_list)
     gr.ChatInterface(fn = chat, additional_inputs = [unlocked, visitor_id], additional_outputs = [visitor_id])
 
 demo.launch()
